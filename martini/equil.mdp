@@ -1,0 +1,58 @@
+; Equilibration Step 2: full NpT equilibration (dt=0.02, 50 ns)
+; Continues from step 1 — C-rescale barostat for correct ensemble
+
+integrator               = md
+dt                       = 0.02
+nsteps                   = 2500000      ; 50 ns
+comm-mode                = Linear
+nstcomm                  = 100
+
+; Output
+nstlog                   = 5000
+nstcalcenergy            = 100
+nstenergy                = 5000
+nstxout-compressed       = 5000
+compressed-x-precision   = 100
+
+; Neighbour searching
+cutoff-scheme            = Verlet
+nstlist                  = 20
+pbc                      = xyz
+verlet-buffer-tolerance  = 0.005
+rlist                    = 1.1
+
+; Electrostatics
+coulombtype              = reaction-field
+coulomb-modifier         = Potential-shift-Verlet
+rcoulomb                 = 1.1
+epsilon_r                = 15
+epsilon_rf               = 0
+
+; Van der Waals
+vdw_type                 = cutoff
+vdw-modifier             = Potential-shift-verlet
+rvdw                     = 1.1
+DispCorr                 = No
+
+; Temperature — v-rescale, single group
+tcoupl                   = v-rescale
+tc-grps                  = system
+tau_t                    = 1.0
+ref_t                    = 298.15
+
+; Pressure — C-rescale for correct ensemble, isotropic for vesicle
+Pcoupl                   = C-rescale
+Pcoupltype               = isotropic
+tau_p                    = 4.0
+compressibility          = 3e-4
+ref_p                    = 1.0
+refcoord-scaling         = com
+
+; Velocities — continue from step 1
+gen_vel                  = no
+continuation             = yes
+
+; Bonds
+constraints              = none
+constraint_algorithm     = Lincs
+lincs-warnangle          = 30
