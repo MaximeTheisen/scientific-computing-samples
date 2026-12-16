@@ -21,22 +21,30 @@ The demo and tests run on CPU without simulation files. The code here consists o
 
 ## How much separation survives the projection?
 
-Two conformations with backbone angles of +179° and −179° are close in angle space. Treating angles as ordinary numbers puts them 358° apart. [Encoding each angle as sine and cosine](ensemble/features.py) preserves that proximity. The optional trajectory reader uses MDTraj.
+Each point on the map represents a protein conformation from a molecular dynamics trajectory. Two frames with backbone angles of +179° and -179° differ by only 2° around the circle. [Encoding each angle as sine and cosine](ensemble/features.py) preserves that proximity. The optional trajectory reader uses MDTraj.
 
-After clustering, [evaluate_clustering](ensemble/evaluation.py) scores the same labels twice. One silhouette uses the embedding coordinates. The other uses pairwise distances between the original conformations. Higher values indicate better separation in the space being measured.
+For each projection, k-means assigned frames to eight groups in 2D. [The evaluation code](ensemble/evaluation.py) holds those labels fixed and changes only how it measures distance. First it uses the 2D map. Then it uses the original backbone features. This comparison follows the approach of [Appadurai et al. (2023)](https://doi.org/10.1021/acs.jctc.3c00224).
+
+A frame has a high silhouette score when it is closer, on average, to its own group than to the nearest competing group. A score near zero suggests overlap. A negative score means another group is closer on average. The table reports the mean across frames.
 
 | Partition of 1,610 frames | Silhouette in 2D | Silhouette in backbone feature space |
 | --- | ---: | ---: |
 | t-SNE followed by k-means, k = 8 | 0.725 | 0.318 |
 | UMAP followed by k-means, k = 8 | 0.567 | 0.163 |
 
-Both projections make the groups appear more distinct. The scores were recomputed from saved labels, embeddings and a common distance matrix. They describe these particular runs. They cannot establish that the groups are kinetically stable states.
+Both partitions look more distinct in the maps where they were fitted. The t-SNE partition also has the higher silhouette in the original space for this run. These scores were recomputed from saved labels, embeddings and a common distance matrix. They do not establish that the groups are kinetically stable states.
+
+### A four-point example
+
+[<img src="figures/projection.png" width="800" alt="With both coordinates, point A is closer to C in the other group than to B in its own group. Keeping only x collapses A and B into a single point.">](figures/projection.png)
+
+The [demo](ensemble/demo.py) groups the corners by column. Point A is 6 units from its partner B but only 2 from C. Hide the vertical coordinate and each group collapses to a point. The labels stay the same, yet the mean silhouette rises from -0.306 to 1.000. The [test](tests/test_projection.py) checks these values against distances calculated by hand. This example isolates the effect of discarding information. The real projections use nonlinear transformations.
+
+### Conformations in the simulation
 
 [<img src="figures/backbone-dihedrals.png" width="460" alt="Seven views of backbone conformations grouped by k-means, HDBSCAN, k-medoids or VAMPnet">](figures/backbone-dihedrals.png)
 
 **Reading the figure.** The table corresponds to the top row. Each central scatter plot links clusters to representative conformations around the edge. Lower rows show alternative assignments on the same layouts. Colours identify clusters within a panel. Click the image to inspect the full figure.
-
-**Try a limiting case.** The [demo](ensemble/demo.py) groups four corners of a rectangle by column and discards the vertical coordinate. The projected silhouette is 1.000, while the original score is −0.306. The [test](tests/test_projection.py) checks both against distances calculated by hand.
 
 ## What stabilises during equilibration?
 

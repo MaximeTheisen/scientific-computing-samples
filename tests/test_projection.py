@@ -27,6 +27,20 @@ class ProjectionTests(unittest.TestCase):
                 self.assertTrue(math.isnan(result["silhouette_ld"]))
                 self.assertEqual(result["n_noise"], labels.count(-1))
 
+    def test_noise_is_excluded_from_both_spaces(self):
+        labels = np.array([0, 0, -1, 1, 1])
+        x = np.array([0., 1., 100., 5., 6.])
+        distances = np.abs(x[:, None] - x)
+        embedding = np.array([[0.], [0.], [0.], [1.], [1.]])
+        result = evaluate_clustering(distances, labels, embedding)
+        self.assertEqual(result["n_clusters"], 2)
+        self.assertEqual(result["n_noise"], 1)
+        self.assertAlmostEqual(result["silhouette_ld"], 1.)
+        # Each retained point has one partner at distance 1. Between-group
+        # means are 5.5 for the two outer points and 4.5 for the inner pair.
+        expected = 1 - (1 / 5.5 + 1 / 4.5) / 2
+        self.assertAlmostEqual(result["silhouette_hd"], expected)
+
     def test_rejects_misaligned_embedding(self):
         with self.assertRaisesRegex(ValueError, "embedding row"):
             evaluate_clustering(np.zeros((4, 4)), [0, 0, 1, 1], np.zeros((3, 2)))
