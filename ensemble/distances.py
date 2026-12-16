@@ -73,6 +73,10 @@ def build_distance_matrix(feature_result, metric="euclidean",
     """
     if feature_result.is_distance_matrix or metric == "precomputed":
         D = np.asarray(feature_result.data, dtype=np.float32)
+        if D.ndim != 2 or D.shape[0] != D.shape[1]:
+            raise ValueError("Precomputed distances must form a square matrix")
+        if not np.isfinite(D).all() or (D < 0).any():
+            raise ValueError("Distances must be finite and non-negative")
         D = 0.5 * (D + D.T)
         np.fill_diagonal(D, 0.0)
         return D

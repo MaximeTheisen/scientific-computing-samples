@@ -41,6 +41,11 @@ class DistanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             concat_features([self.frames, pairwise])
 
+    def test_invalid_precomputed_distances(self):
+        for data in (np.zeros((1, 3)), [[0, -1], [-1, 0]], [[0, np.nan], [1, 0]]):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                build_distance_matrix(FeatureResult(data, True, "invalid"))
+
     def test_binary_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "distances.bin"

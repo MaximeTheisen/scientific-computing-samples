@@ -13,15 +13,25 @@ def evaluate_clustering(D, labels, embedding=None):
     Returns dict with silhouette_hd (on D, Appadurai's high-dim score),
     silhouette_ld (on embedding if given), davies_bouldin,
     calinski_harabasz, n_clusters, n_noise, population_entropy
-    (1.0 == perfectly balanced; low == a few clusters dominate).
+    (1.0 means balanced among multiple groups). Undefined scores are NaN.
+    Labels of -1 mark noise and are excluded from scoring.
     """
+    labels = np.asarray(labels)
+    D = np.asarray(D)
+    if labels.ndim != 1 or D.shape != (labels.size, labels.size):
+        raise ValueError("Provide one label per row of a square distance matrix")
+    if embedding is not None:
+        embedding = np.asarray(embedding)
+        if embedding.ndim != 2 or embedding.shape[0] != labels.size:
+            raise ValueError("Provide one embedding row per frame")
     out = {}
     mask = labels != -1  # ignore HDBSCAN noise in quality metrics
     uniq = np.unique(labels[mask])
     out["n_clusters"] = int(uniq.size)
     out["n_noise"] = int((labels == -1).sum())
 
-    if uniq.size >= 2:
+    # Silhouette needs at least two clusters and one non-singleton.
+    if 2 <= uniq.size < mask.sum():
         out["silhouette_hd"] = float(
             silhouette_score(D[np.ix_(mask, mask)], labels[mask],
                              metric="precomputed"))
@@ -37,9 +47,16 @@ def evaluate_clustering(D, labels, embedding=None):
                 calinski_harabasz_score(embedding[mask], labels[mask]))
     else:
         out["silhouette_hd"] = float("nan")
+        if embedding is not None:
+            for key in ("silhouette_ld", "dual_product", "davies_bouldin",
+                        "calinski_harabasz"):
+                out[key] = float("nan")
 
     # population balance
     counts = np.array([(labels[mask] == c).sum() for c in uniq], float)
+    if counts.size == 0:
+        out["population_entropy"] = float("nan")
+        return out
     p = counts / counts.sum()
     H = -(p * np.log(p)).sum()
     out["population_entropy"] = float(H / np.log(len(p))) if len(p) > 1 else 0.0
