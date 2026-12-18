@@ -4,7 +4,7 @@ Three examples from my work with molecular simulations. Each starts with a quest
 
 | Example | Start with | Check |
 | --- | --- | --- |
-| [Pocket-only inference](pocket_sample/README.md) | [GrASP preprocessing](pocket_sample/mapping.py) and [the pocket encoder interface](pocket_sample/inference.py) | [Rigid motion or pocket opening?](pocket_sample/demo.py) |
+| [Binding sites](pocket_sample/README.md) | [GrASP preprocessing](pocket_sample/mapping.py) and [the pocket encoder interface](pocket_sample/inference.py) | [Which residues contact GDP in 1AS3?](pocket_sample/demo.py) |
 | [Protein conformations](#how-much-separation-survives-the-projection) | [Cluster evaluation](ensemble/evaluation.py) and [pairwise distances](ensemble/distances.py) | [A four-point counterexample](ensemble/demo.py) |
 | [Polymer condensates](#what-stabilises-during-equilibration) | [GROMACS diagnostics](martini/plot_xvg.py) and [simulation parameters](martini/equil.mdp) | [Synthetic time series](tests/test_diagnostics.py) |
 
@@ -21,11 +21,13 @@ python -m unittest discover -s tests -v
 
 Both demos and the tests run on CPU without simulation files.
 
-## Did the pocket open, or did the whole protein move?
+## Which residues line the GDP pocket?
 
-[<img src="figures/pocket-geometry.png" width="900" alt="The same nine residues after rigid motion and after the pocket mouth opens from 4 to 8 angstroms.">](pocket_sample/README.md)
+[<img src="figures/grasp-1as3.png" width="950" alt="Protein structure, GrASP scores and crystallographic GDP in 1AS3. The predicted pocket and GDP contact set share 23 residues.">](figures/grasp-1as3.png)
 
-In collaboration with Alex Howarth at Transition Bio, I adapted the TETHER workflow to encode pockets from ligand-free simulation frames. The [walkthrough](pocket_sample/README.md) follows a pocket from GrASP surface scores to a vector, without supplying a ligand. It uses synthetic inputs and a simple distance calculation in place of the trained encoder.
+In collaboration with Alex Howarth at Transition Bio, I adapted TETHER to encode pockets from ligand-free simulation frames. The first challenge was deciding which residues to pass to the model.
+
+The [walkthrough](pocket_sample/README.md) uses a crystal structure where we can check the answer. Starting from saved GrASP scores for the protein alone, the code finds a pocket containing 26 residues. Counting residues within 5 Å of the crystallographic GDP also gives 26. Only 23 appear in both sets.
 
 ## How much separation survives the projection?
 

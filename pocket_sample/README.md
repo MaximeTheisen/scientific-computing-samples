@@ -1,46 +1,42 @@
-# Did the pocket open, or did the whole protein move?
+# Which residues line the GDP pocket?
 
-[![Three synthetic views of the same nine residues. Rotating the pocket preserves its 4 angstrom opening. Moving the two sides apart widens it to 8 angstroms.](../figures/pocket-geometry.png)](../figures/pocket-geometry.png)
+In my work with Alex Howarth at Transition Bio, I adapted [TETHER](https://openreview.net/forum?id=y0XrjhWUCv) to embed pockets from molecular dynamics frames without a bound ligand. In an apo simulation there is no ligand to tell us where to look. I used [GrASP](https://doi.org/10.1021/acs.jcim.3c01698) to score surface atoms, then grouped them into pockets and recovered the residue identifiers in the original frame.
 
-In a collaboration with Alex Howarth at Transition Bio, I wanted to study transient pockets in molecular dynamics simulations of proteins without bound ligands. His team developed [TETHER](https://openreview.net/forum?id=y0XrjhWUCv), a contrastive model that learns a shared representation of pockets and ligands. In an apo frame, there is no ligand to mark the site or to pass to the model.
+Here I use a structure where we know where the ligand sits. [PDB 1AS3](https://www.rcsb.org/structure/1AS3) contains a G protein bound to GDP. The detector used the protein coordinates with GDP removed. The protein retains its bound conformation, so this example tests the processing of the scores on a known site. It cannot establish how well the detector works on apo trajectories.
 
-I used [GrASP](https://doi.org/10.1021/acs.jcim.3c01698) to identify candidate pockets and added a `forward_p_only()` path to call the pocket encoder independently. The two steps have different jobs. The detector tells us which residues make up a site. An encoder can capture how those residues are arranged, even when the list of residues stays exactly the same.
+[![Chain A of 1AS3, its surface atom scores and a close-up of the predicted pocket with GDP in gold.](../figures/grasp-1as3.png)](../figures/grasp-1as3.png)
 
-## Try it on three frames
+## Reproduce the comparison
 
-From the repository root, install the [dependencies](../requirements.txt) and run
+Install the [dependencies](../requirements.txt) and run these commands from the repository root.
 
 ```sh
 python -m pocket_sample.demo
-```
-
-```text
-Synthetic pocket | change in pair distances relative to the first frame
-reference     9 residues  RMS change 0.000 Å
-rigid motion  9 residues  RMS change 0.000 Å
-opening       9 residues  RMS change 1.176 Å
-```
-
-The [demo](demo.py) uses synthetic coordinates and surface scores. For this example I replaced the trained encoder with a simple calculation that can be checked by hand. Each residue contributes one point, so nine residues give 36 distinct pairs. The vector contains the 3D distance for each pair in a fixed residue order.
-
-The middle frame rotates and translates the whole pocket. Every point moves, yet every pair distance stays the same. In the last frame, residues 10 and 18 on chain A move apart. Their separation increases by 4 Å. The smaller value of 1.176 Å is the root mean square change over **all 36 pairs**, including those that barely move.
-
-These measurements describe the synthetic geometry only. The example runs without either trained model, research trajectories or proprietary results.
-
-## Follow one pocket through the code
-
-1. [`pockets_for_frame`](mapping.py) uses `atom_indices[surf_mask]` to recover each scored atom's MOL2 coordinates. Conversion can renumber residues, so a KD-tree matches the atoms to the original PDB frame. The coordinates must already share a reference frame and use angstroms.
-2. DBSCAN groups nearby atoms above the score threshold. Its indices refer to a filtered array. `pos_idx[cl]` restores the original score rows for each pocket. The demo uses a 2.5 Å neighbourhood and two samples for its sparse geometry.
-3. [`forward_p_only`](inference.py) gathers the selected residues from each source frame, calls a pocket encoder on the batch and keeps each vector with its frame and pocket ID. This is a standalone adaptation of the interface. The original implementation passed pocket graphs to TETHER. Here the encoder accepts coordinate arrays.
-4. [`distance_change`](demo.py) compares frames only when their ordered residue IDs agree. A point on one side of a pocket must correspond to the same point in every frame. This simple descriptor assumes one point per residue and cannot compare arbitrary pockets.
-
-## Checks
-
-The [mapping tests](../tests/test_mapping.py) reproduce an easy mistake. Two chains have residues numbered 7 and 8, and the order of atoms changes between files. The number of scores still looks right. The tests check the chain assignments and original score rows, including when a high-scoring atom lies too far from its neighbours to belong to a pocket.
-
-The [inference tests](../tests/test_pocket_inference.py) check the rigid motion, the opening, the batch order and the handling of missing or mismatched inputs. The [plot](plot_demo.py) uses the same frames and encoder as the command-line demo.
-
-```sh
-python -m unittest discover -s tests -v
 python -m pocket_sample.plot_demo
+python -m unittest discover -s tests
 ```
+
+The [demo](demo.py) starts from the saved scores. It finds one cluster of 92 atoms spanning 26 residues. Only after pocket detection does it read GDP. A residue counts as a contact if any of its heavy atoms lies within 5 Å of any GDP heavy atom in three dimensions.
+
+| Residues on chain A | Count | Positions |
+| --- | ---: | --- |
+| In both sets | 23 | Teal in the close-up |
+| Predicted pocket only | 3 | 202, 203, 204 |
+| GDP contact only | 3 | 41, 271, 324 |
+
+Both sets contain 26 residues. Checking the count alone would miss all six differences. The two definitions need not agree exactly. An atom can sit in a dense patch of high scores yet fall outside the distance cutoff. The [figure](plot_demo.py) marks each residue at its Cα for readability, even when a side chain makes the contact.
+
+## From surface scores to the original residues
+
+1. **Find the scored atoms.** The [mapping code](mapping.py) uses `atom_indices[surf_mask]` to locate 1,398 scored atoms in the MOL2 coordinates. The protein PDB contains 2,640 heavy atoms.
+2. **Recover the original residue IDs.** A KD-tree matches each selected coordinate to a PDB atom in the same coordinate system. The files happen to agree in atom order here. The [regression test](../tests/test_grasp.py) reverses the PDB records to check that the result is independent of that order. The example requires unique matches within 0.01 Å.
+3. **Group the atoms.** I used DBSCAN on atoms scoring above 0.3, with a neighbourhood radius of 5 Å and a minimum of five atoms including the centre. This radius measures distances between protein atoms. The separate GDP comparison measures distances from protein to ligand. The original GrASP paper uses average-linkage clustering.
+4. **Select the pocket.** Each cluster indexes a filtered array. `pos_idx[cl]` recovers the original score rows, which identify the residues. Selecting all atoms of those 26 residues gives 189 protein atoms.
+
+## Where TETHER comes in
+
+I added a `forward_p_only()` path to call the pocket encoder without a ligand. The [standalone interface](inference.py) shows how I keep each pocket associated with its source frame when batching inputs. It accepts a caller-supplied encoder operating on coordinates. The research model uses pocket graphs. The [interface tests](../tests/test_pocket_inference.py) check which coordinates reach the encoder. The GDP comparison runs entirely upstream of this step.
+
+## Data
+
+The [protein](data/1as3_protein.pdb) and [GDP](data/1as3_gdp.pdb) files contain coordinate subsets from [1AS3](https://doi.org/10.2210/pdb1AS3/pdb), provided under the [wwPDB CC0 policy](https://www.wwpdb.org/about/usage-policies). The [saved GrASP output](data/1as3_grasp.npz) contains the class probabilities (positive class in column 1), zero-based atom indices, surface mask and MOL2 coordinates in angstroms. No model downloads are required.

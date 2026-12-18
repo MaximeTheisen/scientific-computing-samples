@@ -1,1 +1,1 @@
-"""Identify pocket residues and encode a ligand-free frame."""
+"""Recover binding-site residues from saved GrASP atom scores."""

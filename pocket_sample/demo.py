@@ -1,79 +1,62 @@
-"""Does the pocket open, or does the whole frame just move?"""
+"""Recover a pocket from 1AS3 GrASP scores, then compare with deposited GDP."""
+
+from pathlib import Path
 
 import numpy as np
-from scipy.spatial.distance import pdist
+from scipy.spatial.distance import cdist
 
-from .inference import Frame, PocketOnly, PocketVector
 from .mapping import pockets_for_frame
 
 
-def synthetic_frame(name, width, *, rotate=False):
-    """One point per residue. The first and ninth points mark the mouth."""
-    half = width / 2
-    xyz = np.array([
-        [-half, 3, 0], [-(half + 2) / 2, 1, .4], [-2, -1, -.2],
-        [-1.5, -2.5, .2], [0, -3, 0], [1.5, -2.5, -.2],
-        [2, -1, .2], [(half + 2) / 2, 1, -.4], [half, 3, 0],
-        [0, -5, 0], [0, -7, 0],
-    ])
-    if rotate:
-        # A rigid rotation about z and a translation of the entire frame.
-        xyz = xyz @ np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]]) + [8, 1, -2]
-    return Frame(name, xyz, tuple(f"{i}A" for i in range(10, 21)))
+DATA = Path(__file__).with_name("data")
 
 
-def detect(frame):
-    """Simulate two changes of atom order and a surface selection."""
-    # PDB row 10 is buried. Row 9 is on the surface but scores below 0.3.
-    mol2_order = np.array([6, 5, 3, 9, 1, 0, 8, 7, 10, 4, 2])
-    detector_order = np.array([2, 8, 10, 9, 0, 1, 4, 7, 6, 5, 3])
-    scores = np.array([.7, .8, .1, .9, .8, .7, .8, .9, .7, .6])
-    pockets = pockets_for_frame(
-        frame.name, scores, np.argsort(mol2_order)[detector_order],
-        detector_order != 10, frame.xyz[mol2_order], frame.xyz,
-        frame.residue_ids, eps=2.5, min_samples=2,
-    )
-    if len(pockets) != 1:
-        raise ValueError("Expected one connected pocket in the synthetic frame")
-    return pockets[0]
+def coordinates(records):
+    """Use the fixed PDB columns for the supplied single-model files."""
+    return np.array([[float(line[i:i + 8]) for i in (30, 38, 46)]
+                     for line in records])
 
 
-def distance_encoder(coords):
-    """Encode matched points by their pairwise distances in angstroms."""
-    return np.stack([pdist(points) for points in coords])
+def protein():
+    records = [line for line in (DATA / "1as3_protein.pdb").read_text().splitlines()
+               if line.startswith("ATOM  ")]
+    residues = [f"{int(line[22:26])}{line[21]}" for line in records]
+    return coordinates(records), residues
 
 
-def distance_change(reference: PocketVector, current: PocketVector) -> float:
-    """RMS change over corresponding pairs, with one point per residue."""
-    if reference.pocket.residue_ids != current.pocket.residue_ids:
-        raise ValueError("Distance comparison requires matching residues")
-    n = len(reference.pocket.residue_ids)
-    shape = (n * (n - 1) // 2,)
-    if n < 2 or reference.vector.shape != shape or current.vector.shape != shape:
-        raise ValueError("Expected one distance per residue pair")
-    return float(np.sqrt(np.mean((current.vector - reference.vector) ** 2)))
+def detect():
+    """Run the research postprocessing from saved detector output, without GDP."""
+    xyz, residues = protein()
+    with np.load(DATA / "1as3_grasp.npz", allow_pickle=False) as scores:
+        return pockets_for_frame(
+            "1AS3", **scores, pdb_coords=xyz, residue_ids=residues,
+            threshold=0.3, eps=5.0, min_samples=5, tolerance=0.01,
+        )
 
 
-def example_frames():
-    return [
-        synthetic_frame("reference", 4),
-        synthetic_frame("rigid motion", 4, rotate=True),
-        synthetic_frame("opening", 8),
-    ]
-
-
-def experiment(frames):
-    model = PocketOnly(distance_encoder)
-    return model.forward_p_only([(f, detect(f)) for f in frames])
+def gdp_contacts(cutoff=5.0):
+    """Reference residues with any heavy atom within cutoff angstroms of GDP."""
+    xyz, residues = protein()
+    ligand = [line for line in (DATA / "1as3_gdp.pdb").read_text().splitlines()
+              if line.startswith("HETATM") and line[17:20] == "GDP"]
+    closest = cdist(xyz, coordinates(ligand)).min(axis=1)
+    return {rid for rid, distance in zip(residues, closest) if distance <= cutoff}
 
 
 def main():
-    vectors = experiment(example_frames())
-    print("Synthetic pocket | change in pair distances relative to the first frame")
-    for result in vectors:
-        p = result.pocket
-        delta = distance_change(vectors[0], result)
-        print(f"{p.frame:12s}  {len(p.residue_ids)} residues  RMS change {delta:.3f} Å")
+    pockets = detect()
+    print(f"1AS3 | Pockets detected from protein scores: {len(pockets)}")
+    reference = gdp_contacts()
+    for pocket in pockets:
+        predicted = set(pocket.residue_ids)
+        print(f"Pocket {pocket.pocket_id}: {len(pocket.score_rows)} atoms, "
+              f"{len(predicted)} residues, mean score {pocket.mean_probability:.4f}")
+        print(f"GDP contacts within 5 Å: {len(reference)} residues")
+        print(f"Shared residues: {len(reference & predicted)}")
+        for label, difference in (("Pocket only", predicted - reference),
+                                  ("GDP contacts only", reference - predicted)):
+            ordered = sorted(difference, key=lambda rid: int(rid[:-1]))
+            print(f"{label}: {', '.join(ordered)}")
 
 
 if __name__ == "__main__":

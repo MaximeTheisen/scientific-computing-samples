@@ -16,6 +16,7 @@ Thumbs.db
 *.log
 *.npy
 *.npz
+!/pocket_sample/data/1as3_grasp.npz
 *.mp4
 *.tga
 *_analysis.png
