@@ -1,6 +1,6 @@
 # Scientific computing samples
 
-Three examples from my work with molecular simulations. Each starts with a question about how to interpret the data.
+I use molecular simulations to study protein conformations, binding sites and polymer condensates. These three code samples show how I check what I can infer from the data.
 
 | Example | Start with | Check |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Three examples from my work with molecular simulations. Each starts with a quest
 
 ## Run locally
 
-From the repository root in a fresh Python environment, run
+From the repository root in a fresh Python environment (tested with Python 3.10), run
 
 ```sh
 python -m pip install -r requirements.txt
@@ -19,15 +19,17 @@ python -m ensemble.demo
 python -m unittest discover -s tests -v
 ```
 
-Both demos and the tests run on CPU without simulation files.
+Both demos and the tests run on CPU using the included data. No trajectory downloads, trained models or GROMACS installation are needed.
 
 ## Which residues line the GDP pocket?
 
 [<img src="figures/grasp-1as3.png" width="950" alt="Protein structure, GrASP scores and crystallographic GDP in 1AS3. The predicted pocket and GDP contact set share 23 residues.">](figures/grasp-1as3.png)
 
-In collaboration with Alex Howarth at Transition Bio, I adapted TETHER to encode pockets from ligand-free simulation frames. The first challenge was deciding which residues to pass to the model.
+In collaboration with Alex Howarth at Transition Bio, I adapted TETHER to encode pockets from ligand-free simulation frames. The first challenge was deciding which residues to pass to the model. The [preprocessing code](pocket_sample/mapping.py) groups high-scoring surface atoms and maps them back to residues in the original frame.
 
 The [walkthrough](pocket_sample/README.md) uses a crystal structure where we can check the answer. Starting from saved GrASP scores for the protein alone, the code finds a pocket containing 26 residues. Counting residues within 5 Å of the crystallographic GDP also gives 26. Only 23 appear in both sets.
+
+The demo stops at residue selection. The [standalone version of `forward_p_only()`](pocket_sample/inference.py) shows how I pass pockets to an encoder and keep track of their source frames. The [tests](tests/test_pocket_inference.py) check which atoms reach the encoder.
 
 ## How much separation survives the projection?
 

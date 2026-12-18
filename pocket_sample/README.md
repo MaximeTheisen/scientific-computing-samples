@@ -18,11 +18,11 @@ python -m unittest discover -s tests
 
 The [demo](demo.py) starts from the saved scores. It finds one cluster of 92 atoms spanning 26 residues. Only after pocket detection does it read GDP. A residue counts as a contact if any of its heavy atoms lies within 5 Å of any GDP heavy atom in three dimensions.
 
-| Residues on chain A | Count | Positions |
-| --- | ---: | --- |
-| In both sets | 23 | Teal in the close-up |
-| Predicted pocket only | 3 | 202, 203, 204 |
-| GDP contact only | 3 | 41, 271, 324 |
+| Residues on chain A | Count | Colour in figure | Residue numbers |
+| --- | ---: | --- | --- |
+| In both sets | 23 | Teal | 42–48, 150, 151, 175–179, 181, 200, 269, 270, 272, 273, 325–327 |
+| Predicted pocket only | 3 | Pink | 202, 203, 204 |
+| GDP contact only | 3 | Blue | 41, 271, 324 |
 
 Both sets contain 26 residues. Checking the count alone would miss all six differences. The two definitions need not agree exactly. An atom can sit in a dense patch of high scores yet fall outside the distance cutoff. The [figure](plot_demo.py) marks each residue at its Cα for readability, even when a side chain makes the contact.
 
