@@ -1,1 +1,1 @@
-"""Map GrASP surface scores to residues in a molecular dynamics frame."""
+"""Identify pocket residues and encode a ligand-free frame."""

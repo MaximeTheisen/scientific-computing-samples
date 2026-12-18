@@ -4,7 +4,7 @@ Three examples from my work with molecular simulations. Each starts with a quest
 
 | Example | Start with | Check |
 | --- | --- | --- |
-| [GrASP pocket mapping](pocket_sample/README.md) | [Recover residues from atom scores](pocket_sample/mapping.py) | [One frame, two atom orders](pocket_sample/demo.py) |
+| [Pocket-only inference](pocket_sample/README.md) | [GrASP preprocessing](pocket_sample/mapping.py) and [the pocket encoder interface](pocket_sample/inference.py) | [Rigid motion or pocket opening?](pocket_sample/demo.py) |
 | [Protein conformations](#how-much-separation-survives-the-projection) | [Cluster evaluation](ensemble/evaluation.py) and [pairwise distances](ensemble/distances.py) | [A four-point counterexample](ensemble/demo.py) |
 | [Polymer condensates](#what-stabilises-during-equilibration) | [GROMACS diagnostics](martini/plot_xvg.py) and [simulation parameters](martini/equil.mdp) | [Synthetic time series](tests/test_diagnostics.py) |
 
@@ -19,7 +19,13 @@ python -m ensemble.demo
 python -m unittest discover -s tests -v
 ```
 
-Both demos and the tests run on CPU without simulation files. The figures below come from separate research runs. The [GrASP example](pocket_sample/README.md) uses synthetic coordinates and scores so that each atom assignment can be checked by hand.
+Both demos and the tests run on CPU without simulation files.
+
+## Did the pocket open, or did the whole protein move?
+
+[<img src="figures/pocket-geometry.png" width="900" alt="The same nine residues after rigid motion and after the pocket mouth opens from 4 to 8 angstroms.">](pocket_sample/README.md)
+
+In collaboration with Alex Howarth at Transition Bio, I adapted the TETHER workflow to encode pockets from ligand-free simulation frames. The [walkthrough](pocket_sample/README.md) follows a pocket from GrASP surface scores to a vector, without supplying a ligand. It uses synthetic inputs and a simple distance calculation in place of the trained encoder.
 
 ## How much separation survives the projection?
 
