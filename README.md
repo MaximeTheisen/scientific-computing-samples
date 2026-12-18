@@ -1,9 +1,10 @@
 # Scientific computing samples
 
-Two questions from molecular simulation. How much of a cluster pattern survives outside a 2D projection? What can the bulk properties of a vesicle tell us about the polymers inside it?
+Three examples from my work with molecular simulations. Each starts with a question about how to interpret the data.
 
 | Example | Start with | Check |
 | --- | --- | --- |
+| [GrASP pocket mapping](pocket_sample/README.md) | [Recover residues from atom scores](pocket_sample/mapping.py) | [One frame, two atom orders](pocket_sample/demo.py) |
 | [Protein conformations](#how-much-separation-survives-the-projection) | [Cluster evaluation](ensemble/evaluation.py) and [pairwise distances](ensemble/distances.py) | [A four-point counterexample](ensemble/demo.py) |
 | [Polymer condensates](#what-stabilises-during-equilibration) | [GROMACS diagnostics](martini/plot_xvg.py) and [simulation parameters](martini/equil.mdp) | [Synthetic time series](tests/test_diagnostics.py) |
 
@@ -13,11 +14,12 @@ From the repository root in a fresh Python environment, run
 
 ```sh
 python -m pip install -r requirements.txt
+python -m pocket_sample.demo
 python -m ensemble.demo
 python -m unittest discover -s tests -v
 ```
 
-The demo and tests run on CPU without simulation files. The code here consists of selected research modules, a small teaching example and tests. The figures come from separate research runs. Their trajectories and simulation environments are outside the scope of this sample.
+Both demos and the tests run on CPU without simulation files. The figures below come from separate research runs. The [GrASP example](pocket_sample/README.md) uses synthetic coordinates and scores so that each atom assignment can be checked by hand.
 
 ## How much separation survives the projection?
 
